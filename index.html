@@ -3,353 +3,741 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <meta name="theme-color" content="#000000">
+    <meta name="theme-color" content="#121212">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>Dashboard Penulis</title>
     <link rel="manifest" href="manifest.json">
     <link rel="stylesheet" href="style.css">
-    
-    <!-- Firebase SDK via CDN -->
+    <!-- Firebase SDK via CDN (InkFlow asli). Bila CDN/domain tidak terizinkan, app.js otomatis berjalan dalam mode lokal. -->
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
-    
     <script>
-        const firebaseConfig = {
-            apiKey: "AIzaSyC5HyTM97NXq1poVuAJAi5H0wzVDnKtNco",
-            authDomain: "dasboard-penulis.firebaseapp.com",
-            projectId: "dasboard-penulis",
-            storageBucket: "dasboard-penulis.firebasestorage.app",
-            messagingSenderId: "212341399710",
-            appId: "1:212341399710:web:2b58e5d56f29d3721b5b8f"
-        };
-        firebase.initializeApp(firebaseConfig);
-        window.db = firebase.firestore();
-        window.auth = firebase.auth();
-        window.provider = new firebase.auth.GoogleAuthProvider();
+    (function () {
+        try {
+            if (!window.firebase) return;
+            var firebaseConfig = {
+                apiKey: "AIzaSyC5HyTM97NXq1poVuAJAi5H0wzVDnKtNco",
+                authDomain: "dasboard-penulis.firebaseapp.com",
+                projectId: "dasboard-penulis",
+                storageBucket: "dasboard-penulis.firebasestorage.app",
+                messagingSenderId: "212341399710",
+                appId: "1:212341399710:web:2b58e5d56f29d3721b5b8f"
+            };
+            if (!firebase.apps || !firebase.apps.length) firebase.initializeApp(firebaseConfig);
+            window.db = firebase.firestore();
+            window.auth = firebase.auth();
+            window.provider = new firebase.auth.GoogleAuthProvider();
+        } catch (e) {
+            window.__inkflowFirebaseOff = true;
+            console.warn("Firebase tidak aktif, mode lokal dipakai:", e);
+        }
+    })();
     </script>
 </head>
 <body>
-    <!-- Offline Status Banner -->
-    <div id="offline-banner" class="offline-banner hidden">
-        <span>📡 Anda sedang offline. Perubahan akan disinkronkan nanti.</span>
-    </div>
 
-    <!-- Toast Container -->
-    <div id="toast-container"></div>
+<div id="offline-banner" class="offline-banner hidden">
+    <span>📡 Anda sedang offline. Perubahan lokal tetap tersimpan di perangkat ini.</span>
+</div>
 
-    <!-- ========== DASHBOARD SCREEN ========== -->
-    <div id="dashboard-screen" class="screen">
-        <header class="viewing-area">
-            <div class="header-top">
-                <div class="brand">
-                    <div class="brand-icon">✍️</div>
-                    <div>
-                        <h1>Dashboard</h1>
-                        <p class="status-sync" id="sync-status">⏳ Memuat...</p>
-                    </div>
-                </div>
-                <div class="header-actions">
-                    <button id="btn-theme-toggle" class="icon-btn-circle" title="Ganti Tema">🌙</button>
-                    <div class="user-section">
-                        <span id="user-name"></span>
-                        <button id="btn-login" class="btn-login">🔗 Login</button>
-                        <button id="btn-logout" class="btn-login hidden">🚪 Logout</button>
-                    </div>
+<!-- Toast Container -->
+<div id="toast-container"></div>
+
+<!-- ========== DASHBOARD SCREEN ========== -->
+<div id="dashboard-screen" class="screen">
+    <header class="viewing-area">
+        <div class="header-top">
+            <div class="brand">
+                <div class="brand-icon">✍️</div>
+                <div>
+                    <h1>Dashboard</h1>
+                    <p class="status-sync" id="sync-status">⏳ Memuat...</p>
                 </div>
             </div>
-            
-            <!-- Search Bar -->
-            <div class="search-bar">
-                <span class="search-icon">🔍</span>
-                <input type="text" id="search-input" placeholder="Cari cerita..." autocomplete="off">
-                <button id="btn-clear-search" class="clear-search hidden">✕</button>
+            <div class="header-actions">
+                <button id="btn-theme-toggle" class="icon-btn-circle" title="Ganti Tema">🌙</button>
+                <div class="user-section">
+                    <span id="user-name"></span>
+                    <button id="btn-login" class="btn-login">🔗 Login</button>
+                    <button id="btn-logout" class="btn-login hidden">🚪 Logout</button>
+                </div>
             </div>
-        </header>
+        </div>
+        <p class="mode-note">Tanpa login, cerita tersimpan hanya di perangkat ini. Login Google menyinkronkan cerita ke Firebase InkFlow.</p>
 
-        <main class="interaction-area">
-            <!-- Stats Cards -->
-            <section class="dashboard-stats">
-                <div class="focus-block" data-status="draft">
-                    <div class="stat-icon">📝</div>
-                    <h3>Draft</h3>
-                    <p class="count" id="count-draft">0</p>
-                </div>
-                <div class="focus-block" data-status="editing">
-                    <div class="stat-icon">✏️</div>
-                    <h3>Editing</h3>
-                    <p class="count" id="count-editing">0</p>
-                </div>
-                <div class="focus-block" data-status="published">
-                    <div class="stat-icon">🚀</div>
-                    <h3>Published</h3>
-                    <p class="count" id="count-published">0</p>
-                </div>
-            </section>
+        <!-- Search Bar -->
+        <div class="search-bar">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="search-input" placeholder="Cari judul, penulis, atau sinopsis..." autocomplete="off">
+            <button id="btn-clear-search" class="clear-search hidden">✕</button>
+        </div>
+    </header>
 
-            <!-- Filter Chips -->
-            <div class="filter-chips" id="filter-chips">
-                <button class="chip active" data-filter="all">Semua</button>
-                <button class="chip" data-filter="Draft">Draft</button>
-                <button class="chip" data-filter="Editing">Editing</button>
-                <button class="chip" data-filter="Published">Published</button>
+    <main class="interaction-area">
+        <!-- Stats Cards -->
+        <section class="dashboard-stats">
+            <div class="focus-block" data-status="Draft" title="Tampilkan Draft">
+                <div class="stat-icon">📝</div>
+                <h3>Draft</h3>
+                <p class="count" id="count-draft">0</p>
             </div>
+            <div class="focus-block" data-status="Editing" title="Tampilkan Editing">
+                <div class="stat-icon">✏️</div>
+                <h3>Editing</h3>
+                <p class="count" id="count-editing">0</p>
+            </div>
+            <div class="focus-block" data-status="Published" title="Tampilkan Published">
+                <div class="stat-icon">🚀</div>
+                <h3>Published</h3>
+                <p class="count" id="count-published">0</p>
+            </div>
+        </section>
 
-            <!-- Project List -->
-            <section class="project-list">
-                <div class="section-header">
-                    <h2>Proyek Aktif</h2>
+        <!-- Filter Chips -->
+        <div class="filter-chips" id="filter-chips">
+            <button class="chip active" data-filter="all">Semua</button>
+            <button class="chip" data-filter="Draft">Draft</button>
+            <button class="chip" data-filter="Editing">Editing</button>
+            <button class="chip" data-filter="Published">Published</button>
+        </div>
+
+        <!-- Project List -->
+        <section class="project-list">
+            <div class="section-header">
+                <h2>Proyek Aktif</h2>
+                <div class="section-header-right">
                     <span id="project-count" class="meta-count">0 cerita</span>
-                </div>
-                <div id="projects-container">
-                    <!-- Skeleton Loading -->
-                    <div class="skeleton-card"><div class="skeleton-line w-60"></div><div class="skeleton-line w-40"></div></div>
-                    <div class="skeleton-card"><div class="skeleton-line w-60"></div><div class="skeleton-line w-40"></div></div>
-                    <div class="skeleton-card"><div class="skeleton-line w-60"></div><div class="skeleton-line w-40"></div></div>
-                </div>
-            </section>
-
-            <button class="fab-action" id="btn-new-story">
-                <span class="fab-icon">+</span>
-                <span class="fab-text">Tulis Cerita</span>
-            </button>
-            
-            <footer class="app-footer">
-                <p>© 2026 | Design by Sahawn</p>
-            </footer>
-        </main>
-    </div>
-
-    <!-- ========== STORY DETAIL SCREEN ========== -->
-    <div id="story-detail-screen" class="screen hidden">
-        <header class="detail-header glass">
-            <button id="btn-back-dashboard" class="icon-btn">← Dashboard</button>
-            <h2 id="detail-story-title">Judul Cerita</h2>
-            <button id="btn-open-bible" class="icon-btn" style="color: #a855f7;">📖 Bible</button>
-        </header>
-        
-        <main class="detail-workspace">
-            <!-- Story Info Card -->
-            <section class="info-card">
-                <div class="info-card-header">
-                    <div>
-                        <span id="detail-story-badge" class="badge badge-draft">Draft</span>
-                        <p class="meta-data" id="detail-story-meta">Terakhir diubah: -</p>
-                    </div>
-                    <select id="story-status-dropdown" class="status-select">
-                        <option value="Draft">📝 Draft</option>
-                        <option value="Editing">✏️ Editing</option>
-                        <option value="Published">🚀 Published</option>
+                    <select id="sort-select" class="status-select sort-select" title="Urutkan cerita">
+                        <option value="updated">Terbaru diubah</option>
+                        <option value="created">Terlama dibuat</option>
+                        <option value="title">Judul A-Z</option>
+                        <option value="words">Kata terbanyak</option>
                     </select>
                 </div>
-                <div class="synopsis-box">
-                    <h3>Sinopsis</h3>
-                    <p id="detail-story-synopsis">Memuat sinopsis...</p>
-                </div>
-            </section>
+            </div>
+            <div id="projects-container">
+                <!-- Skeleton Loading -->
+                <div class="skeleton-card"><div class="skeleton-line w-60"></div><div class="skeleton-line w-40"></div></div>
+                <div class="skeleton-card"><div class="skeleton-line w-60"></div><div class="skeleton-line w-40"></div></div>
+                <div class="skeleton-card"><div class="skeleton-line w-60"></div><div class="skeleton-line w-40"></div></div>
+            </div>
+        </section>
 
-            <!-- Writing Stats Bar -->
-            <div class="writing-stats-bar">
-                <div class="stat-item">
-                    <span class="stat-value" id="detail-total-chapters">0</span>
-                    <span class="stat-label">Chapter</span>
+        <!-- Backup Card (fitur WriterLab, gaya InkFlow) -->
+        <section class="backup-card" id="backup-card">
+            <div class="backup-top">
+                <div>
+                    <h2>Backup otomatis</h2>
+                    <p id="backup-status" class="backup-status">Belum ada backup.</p>
                 </div>
-                <div class="stat-divider"></div>
-                <div class="stat-item">
-                    <span class="stat-value" id="detail-total-words">0</span>
-                    <span class="stat-label">Kata</span>
-                </div>
-                <div class="stat-divider"></div>
-                <div class="stat-item">
-                    <span class="stat-value" id="detail-est-read">0m</span>
-                    <span class="stat-label">Baca</span>
-                </div>
+                <label class="switch" title="Aktif/nonaktif backup otomatis">
+                    <input type="checkbox" id="backup-toggle">
+                    <span class="knob"></span>
+                </label>
             </div>
+            <p class="backup-hint">Di Chromebook, pilih folder di <strong>Google Drive</strong> — isi folder Downloads ikut terhapus saat powerwash!</p>
+            <div class="backup-actions">
+                <button id="btn-backup-folder" class="btn-ghost">Pilih folder</button>
+                <button id="btn-backup-now" class="btn-ghost">Backup sekarang</button>
+                <button id="btn-backup-restore" class="btn-ghost">Pulihkan</button>
+            </div>
+            <input type="file" id="backup-file-input" accept="application/json,.json" hidden>
+        </section>
 
-            <section class="chapter-list-section">
-                <div class="section-header">
-                    <h2>Daftar Chapter</h2>
-                    <div class="section-actions">
-                        <button id="btn-export-txt" class="btn-ghost">↓ TXT</button>
-                        <button id="btn-export-md" class="btn-ghost">↓ MD</button>
-                        <button id="btn-new-chapter" class="btn-primary-sm">+ Bab Baru</button>
-                    </div>
-                </div>
-                <div id="chapters-container" class="sortable-list"></div>
-            </section>
-        </main>
-    </div>
+        <button class="fab-action" id="btn-new-story">
+            <span class="fab-icon">+</span>
+            <span class="fab-text">Tulis Cerita</span>
+        </button>
 
-    <!-- ========== EDITOR SCREEN ========== -->
-    <div id="editor-screen" class="screen hidden">
-        <header class="editor-header glass">
-            <button id="btn-back" class="icon-btn">← Kembali</button>
-            <h2 id="editor-title">Judul Cerita</h2>
-            <div class="editor-header-actions">
-                <button id="btn-focus-mode" class="icon-btn" title="Focus Mode (Ctrl+Shift+F)">🔲</button>
-                <button id="btn-save" class="icon-btn">Simpan</button>
-            </div>
-        </header>
-        
-        <main class="editor-workspace">
-            <!-- Goal & Timer Bar -->
-            <div class="goal-bar" id="goal-bar">
-                <div class="goal-info">
-                    <span id="goal-display">Target: 500 kata</span>
-                    <div class="goal-progress">
-                        <div class="goal-progress-fill" id="goal-progress-fill"></div>
-                    </div>
-                </div>
-                <div class="timer-section">
-                    <button id="btn-timer-toggle" class="timer-btn">▶️ 25:00</button>
-                    <button id="btn-goal-settings" class="icon-btn-sm">⚙️</button>
-                </div>
-            </div>
+        <footer class="app-footer">
+            <p>© 2026 | Design by Sahawn</p>
+        </footer>
+    </main>
+</div>
 
-            <input type="text" id="chapter-title" placeholder="Judul Chapter (Opsional)" />
-            <textarea id="chapter-content" placeholder="Mulai merangkai kata..."></textarea>
-            
-            <div class="editor-footer">
-                <div class="editor-stats">
-                    <span id="word-count">0 kata</span>
-                    <span class="stat-separator">•</span>
-                    <span id="char-count">0 karakter</span>
-                    <span class="stat-separator">•</span>
-                    <span id="read-time">0m baca</span>
-                </div>
-                <div class="editor-actions">
-                    <button id="btn-editor-menu" class="icon-btn-sm">⋮</button>
-                </div>
-            </div>
-        </main>
+<!-- ========== STORY DETAIL SCREEN ========== -->
+<div id="story-detail-screen" class="screen hidden">
+    <header class="detail-header glass">
+        <button id="btn-back-dashboard" class="icon-btn">← Dashboard</button>
+        <h2 id="detail-story-title">Judul Cerita</h2>
+        <button id="btn-open-bible" class="icon-btn" style="color: #a855f7;">📖 Bible</button>
+    </header>
 
-        <!-- Focus Mode Overlay -->
-        <div id="focus-overlay" class="focus-overlay hidden">
-            <div class="focus-toolbar">
-                <button id="btn-exit-focus" class="icon-btn">✕ Keluar</button>
-                <span id="focus-word-count">0 kata</span>
-            </div>
-            <div class="focus-editor">
-                <input type="text" id="focus-chapter-title" placeholder="Judul Chapter" />
-                <textarea id="focus-chapter-content" placeholder="Tulis tanpa gangguan..."></textarea>
-            </div>
+    <main class="detail-workspace">
+        <div class="detail-actions-row">
+            <button id="btn-edit-story" class="btn-ghost">✏️ Edit info</button>
+            <button id="btn-open-promo" class="btn-ghost">🛒 Deskripsi Jualan</button>
+            <button id="btn-delete-story" class="btn-ghost danger-text">🗑️ Hapus</button>
         </div>
 
-        <!-- Editor Bottom Sheet -->
-        <div id="editor-sheet" class="bottom-sheet hidden">
-            <div class="sheet-handle"></div>
-            <div class="sheet-content">
-                <button class="sheet-item" id="sheet-export-txt">📄 Export sebagai TXT</button>
-                <button class="sheet-item" id="sheet-export-md">📝 Export sebagai Markdown</button>
-                <button class="sheet-item" id="sheet-export-json">📋 Export sebagai JSON</button>
-                <div class="sheet-divider"></div>
-                <button class="sheet-item danger" id="sheet-delete-chapter">🗑️ Hapus Chapter</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- ========== BIBLE SCREEN ========== -->
-    <div id="bible-screen" class="screen hidden">
-        <header class="editor-header glass">
-            <button id="btn-back-detail-from-bible" class="icon-btn">← Cerita</button>
-            <h2>Story Bible</h2>
-            <button id="btn-new-bible" class="icon-btn" style="color: #a855f7;">+ Entri</button>
-        </header>
-        
-        <main class="editor-workspace">
-            <p class="bible-intro">Catatan karakter, lokasi, dan world-building.</p>
-            
-            <!-- Bible Filter -->
-            <div class="bible-filters">
-                <button class="bible-filter active" data-category="all">Semua</button>
-                <button class="bible-filter" data-category="Karakter">👤 Karakter</button>
-                <button class="bible-filter" data-category="Lokasi">📍 Lokasi</button>
-                <button class="bible-filter" data-category="World-Building">🌍 World</button>
-            </div>
-            
-            <div id="bible-container"></div>
-        </main>
-    </div>
-
-    <!-- ========== BIBLE EDITOR SCREEN ========== -->
-    <div id="bible-editor-screen" class="screen hidden">
-        <header class="editor-header glass">
-            <button id="btn-cancel-bible" class="icon-btn" style="color: #ff3b30;">Batal</button>
-            <h2 id="bible-editor-title">Entri Baru</h2>
-            <button id="btn-save-bible" class="icon-btn" style="color: #4cd964;">Simpan</button>
-        </header>
-        
-        <main class="editor-workspace">
-            <div class="form-group">
-                <label>Kategori</label>
-                <select id="bible-category" class="form-select">
-                    <option value="Karakter">👤 Karakter</option>
-                    <option value="Lokasi">📍 Lokasi</option>
-                    <option value="World-Building">🌍 World-Building</option>
-                    <option value="Lainnya">📌 Lainnya</option>
+        <!-- Story Info Card -->
+        <section class="info-card">
+            <div class="info-card-header">
+                <div>
+                    <span id="detail-story-badge" class="badge badge-draft">Draft</span>
+                    <p class="meta-data" id="detail-story-meta">Terakhir diubah: -</p>
+                </div>
+                <select id="story-status-dropdown" class="status-select">
+                    <option value="Draft">📝 Draft</option>
+                    <option value="Editing">✏️ Editing</option>
+                    <option value="Published">🚀 Published</option>
                 </select>
             </div>
-            
-            <div class="form-group">
-                <label>Judul Entri</label>
-                <input type="text" id="bible-entry-title" placeholder="Nama Karakter / Lokasi..." />
+            <img id="detail-story-cover" class="detail-cover" alt="Cover cerita" hidden>
+            <h3 class="detail-author" id="detail-story-author" hidden></h3>
+            <div class="synopsis-box">
+                <h3>Sinopsis</h3>
+                <p id="detail-story-synopsis">Memuat sinopsis...</p>
             </div>
-            
-            <div class="form-group">
-                <label>Deskripsi</label>
-                <textarea id="bible-entry-content" placeholder="Tulis deskripsi, ciri fisik, atau detail penting di sini..."></textarea>
-            </div>
-        </main>
-    </div>
+        </section>
 
-    <!-- ========== NEW STORY MODAL ========== -->
-    <div id="new-story-modal" class="modal-overlay hidden">
-        <div class="modal">
-            <div class="modal-header">
-                <h3>Cerita Baru</h3>
-                <button id="btn-close-modal" class="icon-btn">✕</button>
+        <!-- Writing Stats Bar -->
+        <div class="writing-stats-bar">
+            <div class="stat-item">
+                <span class="stat-value" id="detail-total-chapters">0</span>
+                <span class="stat-label">Chapter</span>
             </div>
-            <div class="modal-body">
-                <div class="form-group">
-                    <label>Judul Cerita</label>
-                    <input type="text" id="new-story-title" placeholder="Judul ceritamu..." />
+            <div class="stat-divider"></div>
+            <div class="stat-item">
+                <span class="stat-value" id="detail-total-words">0</span>
+                <span class="stat-label">Kata</span>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-item">
+                <span class="stat-value" id="detail-est-read">0m</span>
+                <span class="stat-label">Baca</span>
+            </div>
+        </div>
+        <div class="detail-goal">
+            <div class="detail-goal-top"><span>Progres target</span><span id="detail-goal-text">0 / 500 kata</span></div>
+            <div class="goal-progress"><div class="goal-progress-fill" id="detail-goal-fill"></div></div>
+        </div>
+
+        <section class="info-card tips-card">
+            <h3 class="tips-title">Ritual kecil</h3>
+            <ul>
+                <li>Tulis dulu, sunting nanti. Draft jelek lebih baik daripada halaman kosong.</li>
+                <li>Pakai timer 25 menit, lalu istirahat 5 menit.</li>
+                <li>Simpan tokoh &amp; tempat di Story Bible agar konsisten.</li>
+            </ul>
+        </section>
+
+        <section class="chapter-list-section">
+            <div class="section-header">
+                <h2>Daftar Chapter</h2>
+                <div class="section-actions">
+                    <button id="btn-export-txt" class="btn-ghost">↓ TXT</button>
+                    <button id="btn-export-md" class="btn-ghost">↓ MD</button>
+                    <button id="btn-export-pdf" class="btn-ghost">↓ PDF</button>
+                    <button id="btn-new-about" class="btn-ghost">+ Tentang Penulis</button>
+                    <button id="btn-new-epilog" class="btn-ghost">+ Epilog</button>
+                    <button id="btn-new-chapter" class="btn-primary-sm">+ Bab Baru</button>
                 </div>
-                <div class="form-group">
-                    <label>Sinopsis</label>
-                    <textarea id="new-story-synopsis" placeholder="Ceritakan secara singkat..." rows="3"></textarea>
+            </div>
+            <div id="chapters-container" class="sortable-list"></div>
+        </section>
+    </main>
+</div>
+
+<!-- ========== EDITOR SCREEN ========== -->
+<div id="editor-screen" class="screen hidden">
+    <header class="editor-header glass">
+        <button id="btn-back" class="icon-btn">← Kembali</button>
+        <div class="editor-doc">
+            <h2 id="editor-title">Judul Cerita</h2>
+            <span id="editor-save-label" class="editor-save-label">Tersimpan</span>
+        </div>
+        <div class="editor-header-actions">
+            <button id="btn-editor-bible" class="icon-btn" title="Tampilkan Story Bible di panel samping" aria-pressed="false">📖 Bible</button>
+            <button id="btn-focus-mode" class="icon-btn" title="Focus Mode (Ctrl+Shift+F)">🔲</button>
+            <button id="btn-save" class="icon-btn">Simpan</button>
+        </div>
+    </header>
+
+    <main class="editor-workspace rich-scope" id="editor-workspace-main">
+        <!-- Goal & Timer Bar -->
+        <div class="goal-bar" id="goal-bar">
+            <div class="goal-info">
+                <span id="goal-display">Target: 500 kata</span>
+                <div class="goal-progress">
+                    <div class="goal-progress-fill" id="goal-progress-fill"></div>
                 </div>
             </div>
-            <div class="modal-footer">
-                <button id="btn-cancel-story" class="btn-ghost">Batal</button>
-                <button id="btn-create-story" class="btn-primary">Buat Cerita</button>
+            <div class="timer-section">
+                <button id="btn-timer-toggle" class="timer-btn">▶️ 25:00</button>
+                <button id="btn-timer-reset" class="icon-btn-sm" title="Ulangi timer">↺</button>
+                <button id="btn-goal-settings" class="icon-btn-sm">⚙️</button>
             </div>
+        </div>
+
+        <div class="format-toolbar" role="toolbar" aria-label="Format teks">
+            <button type="button" class="fmt-btn fmt-bold" data-cmd="bold" title="Tebal (Ctrl+B)" aria-label="Tebal" aria-pressed="false">B</button>
+            <button type="button" class="fmt-btn fmt-italic" data-cmd="italic" title="Miring (Ctrl+I)" aria-label="Miring" aria-pressed="false">I</button>
+            <button type="button" class="fmt-btn fmt-under" data-cmd="underline" title="Garis bawah (Ctrl+U)" aria-label="Garis bawah" aria-pressed="false">U</button>
+            <button type="button" class="fmt-btn fmt-strike" data-cmd="strikeThrough" title="Coret" aria-label="Coret" aria-pressed="false">S</button>
+            <span class="fmt-divider" aria-hidden="true"></span>
+            <button type="button" class="fmt-btn" data-cmd="alignLeft" title="Rata kiri" aria-label="Rata kiri" aria-pressed="false"><span class="al-bars"><i></i><i></i><i></i></span></button>
+            <button type="button" class="fmt-btn" data-cmd="alignCenter" title="Tengah" aria-label="Rata tengah" aria-pressed="false"><span class="al-bars al-center"><i></i><i></i><i></i></span></button>
+            <button type="button" class="fmt-btn" data-cmd="alignJustify" title="Rata kanan-kiri (default paragraf)" aria-label="Rata kanan-kiri" aria-pressed="true"><span class="al-bars"><i></i><i></i><i></i></span></button>
+            <button type="button" class="fmt-btn" data-cmd="alignRight" title="Rata kanan" aria-label="Rata kanan" aria-pressed="false"><span class="al-bars al-right"><i></i><i></i><i></i></span></button>
+            <span class="fmt-divider" aria-hidden="true"></span>
+            <button type="button" class="fmt-btn" data-cmd="heading" title="Judul sub-bab" aria-label="Judul sub-bab" aria-pressed="false">H<span class="fmt-sub">2</span></button>
+            <button type="button" class="fmt-btn" data-cmd="quote" title="Kutipan / blok teks" aria-label="Kutipan" aria-pressed="false">❝</button>
+            <button type="button" class="fmt-btn" data-cmd="insertUnorderedList" title="Daftar poin" aria-label="Daftar poin" aria-pressed="false">•≡</button>
+            <button type="button" class="fmt-btn" data-cmd="insertOrderedList" title="Daftar bernomor" aria-label="Daftar bernomor" aria-pressed="false">1≡</button>
+            <span class="fmt-divider" aria-hidden="true"></span>
+            <button type="button" class="fmt-btn fmt-scene" data-cmd="scene" title="Sela adegan (pemisah bintang tiga)" aria-label="Sela adegan">✦✦✦</button>
+            <button type="button" class="fmt-btn" data-cmd="clear" title="Hapus format teks terpilih" aria-label="Hapus format">A✕</button>
+            <button type="button" class="fmt-btn" data-cmd="undo" title="Urungkan (Ctrl+Z)" aria-label="Urungkan">⟲</button>
+            <button type="button" class="fmt-btn" data-cmd="redo" title="Ulangi (Ctrl+Y)" aria-label="Ulangi">⟳</button>
+        </div>
+        <div class="editor-tools" role="group" aria-label="Format paragraf">
+            <button type="button" class="pref-chip" data-pref="autoIndent" aria-pressed="true" title="Otomatis menambah tab di awal tiap paragraf baru">↹ Tab otomatis</button>
+            <button type="button" class="pref-chip" data-pref="paragraphGap" aria-pressed="true" title="Baris kosong sebagai jarak antar paragraf">¶ Jarak paragraf</button>
+            <button type="button" class="pref-chip action" id="btn-rapikan" title="Terapkan tab dan jarak ke semua paragraf yang sudah ada">Rapikan paragraf</button>
+            <span class="editor-tools-note">Enter = paragraf baru</span>
+        </div>
+
+        <input type="text" id="chapter-title" placeholder="Judul Chapter (Opsional)" autocomplete="off" />
+        <div id="chapter-content" class="rich-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Isi chapter" spellcheck="true" data-placeholder="Mulai merangkai kata..."></div>
+
+        <div class="editor-footer">
+            <div class="editor-stats">
+                <span id="word-count">0 kata</span>
+                <span class="stat-separator">•</span>
+                <span id="char-count">0 karakter</span>
+                <span class="stat-separator">•</span>
+                <span id="read-time">0m baca</span>
+            </div>
+            <span class="editor-hint">Ctrl+B • Ctrl+I • Ctrl+S simpan • Ctrl+Shift+F fokus</span>
+            <div class="editor-actions">
+                <button id="btn-editor-menu" class="icon-btn-sm">⋮</button>
+            </div>
+        </div>
+    </main>
+
+    <!-- Panel Story Bible di editor (fitur WriterLab) -->
+    <aside id="wl-bible-panel" class="wl-bible-panel hidden" aria-label="Panel Story Bible">
+        <div class="wl-bp-head">
+            <strong>📖 Story Bible</strong>
+            <button type="button" id="btn-wl-bible-panel-close" class="icon-btn-sm" title="Tutup panel">✕</button>
+        </div>
+        <label class="wl-bp-label" for="wl-bible-panel-select">Lihat entri</label>
+        <select id="wl-bible-panel-select" class="form-select"></select>
+        <div class="wl-bp-actions">
+            <button type="button" id="btn-wl-bible-panel-insert" class="btn-primary-sm">Sisipkan ke chapter</button>
+            <button type="button" id="btn-wl-bible-panel-open" class="btn-ghost">Buka Story Bible penuh</button>
+        </div>
+        <div id="wl-bible-panel-detail" class="wl-bp-detail"></div>
+    </aside>
+
+    <!-- Focus Mode Overlay -->
+    <div id="focus-overlay" class="focus-overlay hidden rich-scope">
+        <div class="focus-toolbar">
+            <button id="btn-exit-focus" class="icon-btn">✕ Keluar</button>
+            <button id="btn-focus-bible" class="icon-btn" aria-pressed="false" title="Tampilkan Story Bible di panel samping">📖 Bible</button>
+            <button type="button" class="pref-chip" data-pref="autoIndent" aria-pressed="true" title="Otomatis menambah tab di awal tiap paragraf baru">↹ Tab</button>
+            <button type="button" class="pref-chip" data-pref="paragraphGap" aria-pressed="true" title="Baris kosong sebagai jarak antar paragraf">¶ Jarak</button>
+            <span id="focus-word-count">0 kata</span>
+        </div>
+        <div class="format-toolbar focus-format" role="toolbar" aria-label="Format teks fokus">
+            <button type="button" class="fmt-btn fmt-bold" data-cmd="bold" title="Tebal (Ctrl+B)" aria-label="Tebal" aria-pressed="false">B</button>
+            <button type="button" class="fmt-btn fmt-italic" data-cmd="italic" title="Miring (Ctrl+I)" aria-label="Miring" aria-pressed="false">I</button>
+            <button type="button" class="fmt-btn fmt-under" data-cmd="underline" title="Garis bawah (Ctrl+U)" aria-label="Garis bawah" aria-pressed="false">U</button>
+            <button type="button" class="fmt-btn fmt-strike" data-cmd="strikeThrough" title="Coret" aria-label="Coret" aria-pressed="false">S</button>
+            <span class="fmt-divider" aria-hidden="true"></span>
+            <button type="button" class="fmt-btn" data-cmd="alignLeft" title="Rata kiri" aria-label="Rata kiri" aria-pressed="false"><span class="al-bars"><i></i><i></i><i></i></span></button>
+            <button type="button" class="fmt-btn" data-cmd="alignCenter" title="Tengah" aria-label="Rata tengah" aria-pressed="false"><span class="al-bars al-center"><i></i><i></i><i></i></span></button>
+            <button type="button" class="fmt-btn" data-cmd="alignJustify" title="Rata kanan-kiri (default paragraf)" aria-label="Rata kanan-kiri" aria-pressed="true"><span class="al-bars"><i></i><i></i><i></i></span></button>
+            <span class="fmt-divider" aria-hidden="true"></span>
+            <button type="button" class="fmt-btn" data-cmd="heading" title="Judul sub-bab" aria-label="Judul sub-bab" aria-pressed="false">H<span class="fmt-sub">2</span></button>
+            <button type="button" class="fmt-btn" data-cmd="quote" title="Kutipan / blok teks" aria-label="Kutipan" aria-pressed="false">❝</button>
+            <button type="button" class="fmt-btn fmt-scene" data-cmd="scene" title="Sela adegan (pemisah bintang tiga)" aria-label="Sela adegan">✦✦✦</button>
+        </div>
+        <div class="focus-editor">
+            <input type="text" id="focus-chapter-title" placeholder="Judul Chapter" autocomplete="off" />
+            <div id="focus-chapter-content" class="rich-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Isi chapter mode fokus" spellcheck="true" data-placeholder="Tulis tanpa gangguan..."></div>
         </div>
     </div>
 
-    <!-- Goal Settings Modal -->
-    <div id="goal-modal" class="modal-overlay hidden">
-        <div class="modal modal-sm">
-            <div class="modal-header">
-                <h3>Target Menulis</h3>
-                <button id="btn-close-goal" class="icon-btn">✕</button>
-            </div>
-            <div class="modal-body">
-                <div class="form-group">
-                    <label>Target Kata</label>
-                    <input type="number" id="goal-input" value="500" min="100" step="100" />
-                </div>
-                <div class="form-group">
-                    <label>Durasi Timer (menit)</label>
-                    <input type="number" id="timer-input" value="25" min="5" step="5" />
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button id="btn-save-goal" class="btn-primary">Simpan</button>
-            </div>
+    <!-- Editor Bottom Sheet -->
+    <div id="editor-sheet-backdrop" class="sheet-backdrop hidden"></div>
+    <div id="editor-sheet" class="bottom-sheet hidden">
+        <div class="sheet-handle"></div>
+        <div class="sheet-content">
+            <button class="sheet-item" id="sheet-export-txt">📄 Export sebagai TXT</button>
+            <button class="sheet-item" id="sheet-export-md">📝 Export sebagai Markdown</button>
+            <button class="sheet-item" id="sheet-export-pdf">🖨️ Cetak / simpan PDF</button>
+            <button class="sheet-item" id="sheet-export-json">📋 Export sebagai JSON</button>
+            <div class="sheet-divider"></div>
+            <button class="sheet-item danger" id="sheet-delete-chapter">🗑️ Hapus Chapter</button>
         </div>
     </div>
+</div>
 
-    <script src="app.js"></script>
+<!-- ========== BIBLE SCREEN ========== -->
+<div id="bible-screen" class="screen hidden">
+    <header class="editor-header glass">
+        <button id="btn-back-detail-from-bible" class="icon-btn">← Cerita</button>
+        <h2>Story Bible</h2>
+        <button id="btn-new-bible" class="icon-btn" style="color: #a855f7;">+ Entri</button>
+    </header>
+
+    <main class="editor-workspace bible-scroll">
+        <p class="bible-intro">Catatan karakter, lokasi, dan world-building.</p>
+
+        <div id="sidik-gaya-card" class="bible-card sidik-card">
+            <h3>🧬 Sidik Gaya Bahasa</h3>
+            <div id="sidik-gaya-isi" class="sidik-isi">Memuat sidik gaya…</div>
+        </div>
+
+        <!-- Bible Filter -->
+        <div class="bible-filters">
+            <button class="bible-filter active" data-category="all">Semua</button>
+            <button class="bible-filter" data-category="Karakter">👤 Karakter</button>
+            <button class="bible-filter" data-category="Lokasi">📍 Lokasi</button>
+            <button class="bible-filter" data-category="World-Building">🌍 World</button>
+            <button class="bible-filter" data-category="Lainnya">📌 Lainnya</button>
+        </div>
+
+        <div id="bible-container"></div>
+    </main>
+</div>
+
+<!-- ========== BIBLE EDITOR SCREEN ========== -->
+<div id="bible-editor-screen" class="screen hidden">
+    <header class="editor-header glass">
+        <button id="btn-cancel-bible" class="icon-btn" style="color: #ff3b30;">Batal</button>
+        <h2 id="bible-editor-title">Entri Baru</h2>
+        <button id="btn-save-bible" class="icon-btn" style="color: #4cd964;">Simpan</button>
+    </header>
+
+    <main class="editor-workspace bible-scroll">
+        <div class="form-group">
+            <label>Kategori</label>
+            <select id="bible-category" class="form-select">
+                <option value="Karakter">👤 Karakter</option>
+                <option value="Lokasi">📍 Lokasi</option>
+                <option value="World-Building">🌍 World-Building</option>
+                <option value="Lainnya">📌 Lainnya</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label>Judul Entri</label>
+            <input type="text" id="bible-entry-title" placeholder="Nama Karakter / Lokasi..." />
+        </div>
+
+        <div class="form-group form-grow">
+            <label>Deskripsi</label>
+            <textarea id="bible-entry-content" placeholder="Tulis deskripsi, ciri fisik, atau detail penting di sini..."></textarea>
+        </div>
+    </main>
+</div>
+
+<!-- ========== LAB DESKRIPSI SCREEN (fitur WriterLab) ========== -->
+<div id="promo-screen" class="screen hidden">
+    <header class="editor-header glass">
+        <button id="btn-back-detail-from-promo" class="icon-btn">← Cerita</button>
+        <h2>Deskripsi Jualan</h2>
+        <button id="btn-promo-reset" class="icon-btn" title="Isi ulang judul, sinopsis, kata, dan bab dari cerita terbaru">↺ Isi ulang</button>
+    </header>
+
+    <main class="editor-workspace promo-scroll">
+        <p class="promo-intro">Judul, sinopsis, jumlah kata, dan daftar bab terisi otomatis dari cerita ini. Lengkapi subjudul dan tautan, pilih hasil Lynk.id atau Blogger, lalu salin — selesai.</p>
+        <p class="promo-story-title" id="promo-story-title">Deskripsi jualan</p>
+
+        <section class="info-card promo-panel" aria-label="Data ebook">
+            <p class="promo-section-label">Identitas produk</p>
+            <div class="form-group">
+                <label for="promo-title">Judul ebook</label>
+                <input type="text" id="promo-title" class="form-input" placeholder="Judul cerita" autocomplete="off">
+            </div>
+            <div class="form-group">
+                <label for="promo-subtitle">Subjudul / genre / status</label>
+                <input type="text" id="promo-subtitle" class="form-input" placeholder="Contoh: Romansa • Drama • Tamat" autocomplete="off">
+            </div>
+            <div class="form-group">
+                <label for="promo-preview-url">Link preview cerita (untuk HTML Lynk.id)</label>
+                <input type="url" id="promo-preview-url" class="form-input" placeholder="https://…" autocomplete="off">
+                <p class="field-hint">Dipakai sebagai tombol baca cuplikan pada deskripsi produk Lynk. Tidak dipakai pada HTML Blogger.</p>
+            </div>
+            <div class="form-group">
+                <label for="promo-product-url">Link produk Lynk.id (untuk HTML Blogger)</label>
+                <input type="url" id="promo-product-url" class="form-input" placeholder="https://lynk.id/…" autocomplete="off">
+                <p class="field-hint">Dipakai sebagai tombol BELI EBOOK pada artikel Blogger.</p>
+            </div>
+            <p class="promo-section-label">Isi dan spesifikasi</p>
+            <div class="form-group">
+                <label for="promo-description">Deskripsi / sinopsis cerita</label>
+                <textarea id="promo-description" class="form-textarea-sm" placeholder="Sinopsis cerita…"></textarea>
+            </div>
+            <div class="promo-two">
+                <div class="form-group">
+                    <label for="promo-pages">Jumlah halaman</label>
+                    <input type="text" id="promo-pages" class="form-input" inputmode="numeric" placeholder="Contoh: 120" autocomplete="off">
+                    <p class="field-hint">Terisi perkiraan otomatis dari jumlah kata — ubah bila perlu.</p>
+                </div>
+                <div class="form-group">
+                    <label>Jumlah kata (otomatis)</label>
+                    <div class="promo-auto" id="promo-words-auto">0 kata</div>
+                </div>
+            </div>
+            <p class="promo-section-label">Jumlah dan daftar bab</p>
+            <div class="form-group">
+                <label for="promo-chapter-mode">Tampilan keterangan bab</label>
+                <select id="promo-chapter-mode" class="form-select">
+                    <option value="count">Jumlah bab saja</option>
+                    <option value="list">Daftar bab</option>
+                </select>
+                <p class="field-hint">Pilih apakah pembeli cukup melihat total bab atau sekalian daftar judul bab.</p>
+            </div>
+            <div class="form-group" id="promo-chapter-count-field">
+                <label>Jumlah bab (otomatis)</label>
+                <div class="promo-auto" id="promo-chapters-auto">0 bab</div>
+            </div>
+            <div class="form-group" id="promo-chapter-list-field" hidden>
+                <label for="promo-chapter-list">Daftar judul bab</label>
+                <textarea id="promo-chapter-list" class="form-textarea-sm" placeholder="Satu judul bab untuk setiap baris."></textarea>
+                <p class="field-hint">Terisi otomatis dari daftar chapter cerita ini (halaman Tentang Penulis tidak ikut). Satu judul per baris.</p>
+            </div>
+            <p class="promo-section-label">Keunggulan yang didapat pembeli</p>
+            <div class="form-group">
+                <label for="promo-benefits">Poin keunggulan (satu baris untuk satu poin)</label>
+                <textarea id="promo-benefits" class="form-textarea-sm"></textarea>
+                <p class="field-hint">Teks bawaan bisa kamu ubah per produk. Kosongkan untuk menyembunyikan bagian ini.</p>
+            </div>
+            <p class="promo-status" id="promo-form-status" aria-live="polite"></p>
+        </section>
+
+        <section class="info-card promo-panel" aria-label="Hasil deskripsi">
+            <div class="promo-preview-wrap">
+                <p class="promo-preview-label">Pratinjau langsung • perkiraan tampilan</p>
+                <div class="promo-preview-card"><div id="promo-preview"></div></div>
+            </div>
+            <div class="promo-output-head">
+                <div class="promo-tabs" role="tablist" aria-label="Jenis hasil">
+                    <button type="button" class="promo-tab active" data-mode="lynk">HTML Lynk.id</button>
+                    <button type="button" class="promo-tab" data-mode="blogger">HTML Blogger</button>
+                    <button type="button" class="promo-tab" data-mode="text">Teks biasa</button>
+                </div>
+                <button type="button" id="promo-copy" class="btn-primary-sm">Salin HTML Lynk.id</button>
+            </div>
+            <textarea id="promo-output" class="promo-output" readonly spellcheck="false" aria-label="Hasil deskripsi"></textarea>
+            <div class="promo-foot">
+                <span id="promo-output-hint">HTML deskripsi produk Lynk.id.</span>
+                <span id="promo-copy-status" class="promo-status-ok" aria-live="polite"></span>
+            </div>
+        </section>
+    </main>
+</div>
+
+<!-- ========== NEW STORY MODAL ========== -->
+<div id="new-story-modal" class="modal-overlay hidden">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>Cerita Baru</h3>
+            <button id="btn-close-modal" class="icon-btn">✕</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label>Judul Cerita</label>
+                <input type="text" id="new-story-title" placeholder="Judul ceritamu..." />
+            </div>
+            <div class="form-group">
+                <label>Nama Penulis</label>
+                <input type="text" id="new-story-author" placeholder="Nama yang tampil di cover dan PDF (opsional)" />
+            </div>
+            <div class="form-group">
+                <label>Sinopsis</label>
+                <textarea id="new-story-synopsis" placeholder="Ceritakan secara singkat..." rows="3"></textarea>
+            </div>
+            <div class="form-group">
+                <label>Status awal</label>
+                <select id="new-story-status" class="form-select">
+                    <option value="Draft">📝 Draft</option>
+                    <option value="Editing">✏️ Editing</option>
+                    <option value="Published">🚀 Published</option>
+                </select>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button id="btn-cancel-story" class="btn-ghost">Batal</button>
+            <button id="btn-create-story" class="btn-primary">Buat Cerita</button>
+        </div>
+    </div>
+</div>
+
+<!-- ========== EDIT STORY MODAL (fitur WriterLab) ========== -->
+<div id="edit-story-modal" class="modal-overlay hidden">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>Edit info cerita</h3>
+            <button id="btn-close-edit-story" class="icon-btn">✕</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label for="edit-story-title">Judul cerita</label>
+                <input type="text" id="edit-story-title" autocomplete="off">
+            </div>
+            <div class="form-group">
+                <label for="edit-story-author">Nama penulis</label>
+                <input type="text" id="edit-story-author" placeholder="Nama yang tampil di cover dan halaman PDF" autocomplete="off">
+            </div>
+            <div class="form-group">
+                <label>Cover novel</label>
+                <div class="cover-box">
+                    <img id="edit-cover-preview" class="cover-preview" alt="Pratinjau cover novel" hidden>
+                    <p id="edit-cover-empty" class="cover-empty">Belum ada cover. Halaman pertama PDF akan memakai cover teks berisi judul dan nama penulis.</p>
+                    <div class="cover-actions">
+                        <button type="button" id="btn-cover-upload" class="btn-ghost">Unggah gambar</button>
+                        <button type="button" id="btn-cover-generate" class="btn-ghost">Generate cover</button>
+                        <button type="button" id="btn-cover-remove" class="btn-ghost danger-text" hidden>Hapus cover</button>
+                    </div>
+                    <input type="file" id="cover-file-input" accept="image/*" hidden>
+                    <p id="cover-status" class="cover-status"></p>
+                    <p class="cover-note">Cover unggahan/generate disimpan sebagai tautan gambar Perchance bila plugin unggah tersedia dan bisa dibuka siapa saja yang memiliki tautannya; bila tidak, cover disimpan terkompresi di data cerita. Generate cover memakai judul dan sinopsis cerita yang sedang diedit.</p>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="edit-story-synopsis">Sinopsis</label>
+                <textarea id="edit-story-synopsis" rows="4"></textarea>
+            </div>
+            <p class="cover-note">Tentang penulis sekarang ditulis seperti chapter biasa — tambahkan lewat tombol "+ Tentang Penulis" di Daftar Chapter, lalu isi di editor. Halaman itu otomatis tampil terakhir di PDF.</p>
+        </div>
+        <div class="modal-footer">
+            <button id="btn-cancel-edit-story" class="btn-ghost">Batal</button>
+            <button id="btn-save-edit-story" class="btn-primary">Simpan perubahan</button>
+        </div>
+    </div>
+</div>
+
+<!-- Goal Settings Modal -->
+<div id="goal-modal" class="modal-overlay hidden">
+    <div class="modal modal-sm">
+        <div class="modal-header">
+            <h3>Target Menulis</h3>
+            <button id="btn-close-goal" class="icon-btn">✕</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label>Target Kata</label>
+                <input type="number" id="goal-input" value="500" min="100" step="100" />
+            </div>
+            <div class="form-group">
+                <label>Durasi Timer (menit)</label>
+                <input type="number" id="timer-input" value="25" min="5" step="5" />
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button id="btn-save-goal" class="btn-primary">Simpan</button>
+        </div>
+    </div>
+</div>
+
+<!-- ========== PDF MODAL (fitur WriterLab) ========== -->
+<div id="pdf-modal" class="modal-overlay hidden">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>Cetak / simpan PDF</h3>
+            <button id="btn-close-pdf" class="icon-btn">✕</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label for="pdf-scope">Isi naskah</label>
+                <select id="pdf-scope" class="form-select">
+                    <option value="chapter">Chapter yang sedang dibuka</option>
+                    <option value="story" selected>Semua chapter dalam cerita ini</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="pdf-paper">Ukuran kertas</label>
+                <select id="pdf-paper" class="form-select">
+                    <option value="a5" selected>A5 — 148 × 210 mm, paling pas dibaca di layar HP</option>
+                    <option value="a4">A4 — 210 × 297 mm, standar untuk dicetak</option>
+                    <option value="f4">F4 / Folio — 215 × 330 mm</option>
+                    <option value="letter">Letter — 216 × 279 mm</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="pdf-font">Jenis huruf</label>
+                <select id="pdf-font" class="form-select">
+                    <option value="serif" selected>Serif novel — Georgia / Times, nyaman untuk cerita panjang</option>
+                    <option value="sans">Sans bersih — Helvetica / Arial</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="pdf-size">Ukuran huruf</label>
+                <select id="pdf-size" class="form-select">
+                    <option value="s">Kecil — 11pt</option>
+                    <option value="m" selected>Sedang — 12,5pt, rekomendasi</option>
+                    <option value="l">Besar — 14pt, paling mudah dibaca di HP</option>
+                </select>
+            </div>
+            <div class="pdf-checks">
+                <label class="pdf-check"><input type="checkbox" id="pdf-indent" checked> Indentasi baris pertama tiap paragraf</label>
+                <label class="pdf-check"><input type="checkbox" id="pdf-gap" checked> Jarak lega antar paragraf</label>
+                <label class="pdf-check"><input type="checkbox" id="pdf-watermark" checked> Watermark karya tulis di tiap halaman</label>
+            </div>
+            <p class="pdf-note">Untuk semua chapter, urutan halaman PDF: cover, halaman judul, sinopsis, daftar isi, isi cerita, lalu tentang penulis. Nomor halaman hanya tampil di isi cerita, mulai dari 1 di bab pertama.</p>
+            <p class="pdf-note">Tombol cetak membuka dialog sistem — di Android, iOS, dan komputer kamu bisa memilih Simpan sebagai PDF di sana.</p>
+            <div class="pdf-preview-wrap">
+                <div class="pdf-preview-page" id="pdf-preview-page">
+                    <div id="pdf-preview-content"></div>
+                </div>
+                <p class="pdf-preview-caption" id="pdf-preview-caption">Pratinjau</p>
+                <p class="pdf-preview-hint">Pratinjau semua chapter dimulai dari cover. Beralih ke chapter ini untuk melihat teks isi.</p>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button id="btn-cancel-pdf" class="btn-ghost">Batal</button>
+            <button id="btn-print-pdf" class="btn-primary">Cetak / Simpan PDF</button>
+        </div>
+    </div>
+</div>
+
+<!-- ========== CONFIRM MODAL (pengganti confirm native) ========== -->
+<div id="confirm-modal" class="modal-overlay confirm-overlay hidden">
+    <div class="modal modal-sm">
+        <div class="modal-header">
+            <h3 id="confirm-title">Hapus?</h3>
+        </div>
+        <div class="modal-body">
+            <p id="confirm-message" class="confirm-message">Tindakan ini tidak bisa dibatalkan.</p>
+        </div>
+        <div class="modal-footer">
+            <button id="btn-confirm-cancel" class="btn-ghost">Batal</button>
+            <button id="btn-confirm-ok" class="btn-danger">Hapus</button>
+        </div>
+    </div>
+</div>
+
+<!-- ========== RESTORE MODAL ========== -->
+<div id="restore-modal" class="modal-overlay hidden">
+    <div class="modal modal-sm">
+        <div class="modal-header">
+            <h3>Pulihkan backup?</h3>
+            <button id="btn-close-restore" class="icon-btn">✕</button>
+        </div>
+        <div class="modal-body">
+            <p id="restore-info" class="confirm-message">File backup berisi 0 cerita.</p>
+            <div class="form-group">
+                <label>Mode pemulihan</label>
+                <select id="restore-mode" class="form-select">
+                    <option value="merge">Gabung — timpa yang lebih lama saja</option>
+                    <option value="replace">Ganti total — hapus semua, pakai isi file</option>
+                </select>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button id="btn-cancel-restore" class="btn-ghost">Batal</button>
+            <button id="btn-do-restore" class="btn-primary">Pulihkan</button>
+        </div>
+    </div>
+</div>
+
+<script src="app.js"></script>
 </body>
 </html>
